@@ -1162,6 +1162,22 @@ extension MangaViewController {
 
 // MARK: - Header View Delegate
 extension MangaViewController: MangaDetailHeaderViewDelegate {
+    func authorPressed() {
+        guard let author = manga.author?.trimmingCharacters(in: .whitespacesAndNewlines), !author.isEmpty,
+              let source = SourceManager.shared.source(for: manga.sourceId) else { return }
+        Task { @MainActor in
+            _ = try? await source.getFilters()
+            guard source.authorSearchable else {
+                presentAlert(title: "Author search unavailable", message: "This source doesn’t support searching by author. Try another source that supports author search.")
+                return
+            }
+            let controller = SourceViewController(source: source)
+            controller.authorQuery = author
+            controller.hidesListings = true
+            navigationController?.pushViewController(controller, animated: true)
+        }
+    }
+
 
     // add to library
     func bookmarkPressed() {

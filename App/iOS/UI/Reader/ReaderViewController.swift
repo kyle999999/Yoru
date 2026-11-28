@@ -387,6 +387,13 @@ extension ReaderViewController {
             pageController.delegate = self
             reader = pageController
             add(child: pageController)
+            pageController.view.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                pageController.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                pageController.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                pageController.view.topAnchor.constraint(equalTo: view.topAnchor),
+                pageController.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
         }
         reader?.readingMode = readingMode
     }

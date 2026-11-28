@@ -88,7 +88,6 @@ struct YoruHostRoot: View {
     static var activeWindow: UIWindow? { isOpen ? window : hostWindow }
     static func present(url: URL? = nil) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
-        let previous = (hostWindow ?? scene.keyWindow)?.snapshotView(afterScreenUpdates: false)
         wantsOpen = true
         HostLifecycle.shared.phase = .inactive
         #if targetEnvironment(macCatalyst)
@@ -102,6 +101,8 @@ struct YoruHostRoot: View {
             hostWindow = scene.keyWindow
             let nativeWindow = UIWindow(windowScene: scene)
             nativeWindow.windowLevel = UIWindow.Level(rawValue: UIWindow.Level.normal.rawValue + 1)
+            nativeWindow.backgroundColor = .systemBackground
+            nativeWindow.isOpaque = true
             nativeWindow.rootViewController = AidokuModernTabs()
             nativeWindow.tintColor = .systemPink
             window = nativeWindow
@@ -109,7 +110,6 @@ struct YoruHostRoot: View {
         #endif
         window?.overrideUserInterfaceStyle = AidokuStorage.defaults.bool(forKey: "General.useSystemAppearance") ? .unspecified : AidokuStorage.defaults.integer(forKey: "General.appearance") == 0 ? .light : .dark
         window?.makeKeyAndVisible()
-        crossfade(previous, into: window)
         if let url { (UIApplication.shared.delegate as? AppDelegate)?.handleUrl(url: url) }
     }
     static func dismiss() {
@@ -147,6 +147,8 @@ struct YoruHostRoot: View {
 private final class AidokuModernTabs: UITabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        view.isOpaque = true
         let library = SwiftUINavigationController(rootViewController: LibraryViewController())
         let browse = UINavigationController(rootViewController: BrowseViewController())
         let history = UINavigationController(rootViewController: HistoryViewController())
