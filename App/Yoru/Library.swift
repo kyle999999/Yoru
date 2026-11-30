@@ -48,7 +48,16 @@ import Observation
     func collectionAnime(_ collection: LibraryCollection) -> [Anime] {
         collection.animeIDs.compactMap { entries[$0]?.anime }.sorted { $0.displayTitle.localizedStandardCompare($1.displayTitle) == .orderedAscending }
     }
-    func streak(now: Date = .now, calendar: Calendar = StreakSnapshot.localCalendar) -> StreakSnapshot { .calculate(activity, now: now, calendar: calendar) }
+    func streak(now: Date = .now, calendar: Calendar = StreakSnapshot.localCalendar) -> StreakSnapshot {
+        var result = StreakSnapshot.calculate(activity, now: now, calendar: calendar)
+        if defaults.bool(forKey: "yoru.developer.enabled") {
+            let protected = defaults.integer(forKey: "yoru.developer.frozenStreak")
+            result.current = max(result.current, protected)
+            result.longest = max(result.longest, result.current)
+            if result.current > protected { defaults.set(result.current, forKey: "yoru.developer.frozenStreak") }
+        }
+        return result
+    }
     @discardableResult func checkIn(now: Date = .now, calendar: Calendar = StreakSnapshot.localCalendar) -> Bool {
         guard !persistenceBlocked else { return false }
         let key = StreakSnapshot.dayKey(now, calendar: calendar)
