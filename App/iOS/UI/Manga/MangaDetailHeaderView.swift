@@ -15,10 +15,13 @@ protocol MangaDetailHeaderViewDelegate: AnyObject {
     func safariPressed()
     func safariHeld()
     func readPressed()
+    func authorPressed()
     func coverPressed()
 }
 
 class MangaDetailHeaderView: UIView {
+
+    @objc private func authorTapped() { delegate?.authorPressed() }
 
     private var manga: Manga?
 
@@ -96,9 +99,13 @@ class MangaDetailHeaderView: UIView {
         let authorLabel = UILabel()
         authorLabel.numberOfLines = 1
         authorLabel.font = .systemFont(ofSize: 16)
-        authorLabel.textColor = .secondaryLabel
+        authorLabel.textColor = .tintColor
         authorLabel.adjustsFontSizeToFitWidth = true
         authorLabel.minimumScaleFactor = 0.6
+        authorLabel.isUserInteractionEnabled = true
+        authorLabel.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(authorTapped)))
+        authorLabel.accessibilityTraits = .button
+        authorLabel.accessibilityHint = "Find books by this author"
         return authorLabel
     }()
 

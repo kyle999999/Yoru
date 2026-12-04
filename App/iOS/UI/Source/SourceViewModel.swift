@@ -65,6 +65,7 @@ actor SourceViewModel {
             // load regular manga list
             result = try? await source.getMangaList(filters: selectedFilters.filters, page: page)
         }
+        guard !Task.isCancelled else { return }
         let mangaInfo = result?.manga.map { $0.toInfo() } ?? []
         currentPage = page
         hasMore = result?.hasNextPage ?? false
@@ -156,6 +157,15 @@ actor SourceViewModel {
 
 // MARK: - Setters
 extension SourceViewModel {
+
+    func setAuthorQuery(_ author: String) {
+        currentListing = nil
+        titleQuery = nil
+        selectedFilters.filters.removeAll { $0 is AuthorFilter || $0 is TitleFilter }
+        selectedFilters.filters.append(AuthorFilter(value: author))
+        currentPage = nil
+        hasMore = true
+    }
 
     func setSource(_ source: Source?) {
         self.source = source

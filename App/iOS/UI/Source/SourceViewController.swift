@@ -14,6 +14,7 @@ class SourceViewController: MangaCollectionViewController {
 
     let source: Source
     var hidesListings = false
+    var authorQuery: String?
 
     private var ignoreOptionChange = false
     private var storedTabBarAppearance: UITabBarAppearance?
@@ -42,7 +43,7 @@ class SourceViewController: MangaCollectionViewController {
     override func configure() {
         super.configure()
 
-        title = source.manifest.info.name
+        title = authorQuery.map { "Books by \($0)" } ?? source.manifest.info.name
         if UIDevice.current.userInterfaceIdiom != .pad {
             navigationItem.hidesSearchBarWhenScrolling = false
         }
@@ -112,6 +113,7 @@ class SourceViewController: MangaCollectionViewController {
                     updateNavbarItems(listingsHidden: true) // add filter button to navbar
                 }
             }
+            if let authorQuery { await viewModel.setAuthorQuery(authorQuery) }
             await viewModel.loadNextMangaPage()
             await updateDataSource()
         }
