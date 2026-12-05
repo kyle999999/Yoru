@@ -41,6 +41,15 @@ class LibraryViewController: MangaCollectionViewController {
         action: #selector(openMangaUpdates)
     )
 
+    private lazy var libraryRefreshButton = UIBarButtonItem(
+        image: UIImage(systemName: "arrow.clockwise"),
+        style: .plain,
+        target: self,
+        action: #selector(updateLibraryOnDemand)
+    )
+
+    private var isUpdatingLibraryOnDemand = false
+
     private lazy var refreshControl = UIRefreshControl()
 
     private lazy var emptyStackView = EmptyPageStackView()
@@ -85,6 +94,9 @@ class LibraryViewController: MangaCollectionViewController {
         super.configure()
 
         title = NSLocalizedString("LIBRARY", comment: "")
+
+        libraryRefreshButton.accessibilityLabel = "Update library now"
+        libraryRefreshButton.accessibilityHint = "Refreshes manga in the current library category"
 
         navigationController?.navigationBar.prefersLargeTitles = true
         navigationItem.hidesSearchBarWhenScrolling = false
@@ -449,7 +461,7 @@ class LibraryViewController: MangaCollectionViewController {
                 action: #selector(stopEditing)
             )]
         } else {
-            var items: [UIBarButtonItem] = [moreBarButton]
+            var items: [UIBarButtonItem] = [moreBarButton, libraryRefreshButton]
             if viewModel.isCategoryLocked() {
                 items.append(lockBarButton)
             }
@@ -536,6 +548,37 @@ class LibraryViewController: MangaCollectionViewController {
             await viewModel.loadLibrary()
             updateDataSource()
             refreshControl?.endRefreshing()
+        }
+    }
+
+    @objc private func updateLibraryOnDemand() {
+        guard !isUpdatingLibraryOnDemand else { return }
+        if AidokuStorage.defaults.bool(forKey: "Library.updateOnlyOnWifi"),
+           Reachability.getConnectionType() != .wifi {
+            presentAlert(
+                title: "Wi-Fi required",
+                message: "Library updating is set to Wi-Fi only. Connect to Wi-Fi or change that option in Settings."
+            )
+            return
+        }
+
+        isUpdatingLibraryOnDemand = true
+        libraryRefreshButton.isEnabled = false
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.startAnimating()
+        libraryRefreshButton.image = nil
+        libraryRefreshButton.customView = spinner
+
+        Task { @MainActor in
+            // An explicit request refreshes the current category even when titles
+            // would normally be skipped by the scheduled library updater.
+            await MangaManager.shared.refreshLibrary(category: viewModel.currentCategory, forceAll: true)
+            await viewModel.loadLibrary()
+            updateDataSource()
+            isUpdatingLibraryOnDemand = false
+            libraryRefreshButton.customView = nil
+            libraryRefreshButton.image = UIImage(systemName: "arrow.clockwise")
+            libraryRefreshButton.isEnabled = true
         }
     }
 
