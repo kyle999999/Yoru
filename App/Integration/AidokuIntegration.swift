@@ -178,6 +178,18 @@ private final class AidokuModernTabs: UITabBarController {
         back.addTarget(self, action: #selector(returnToYoru), for: .touchUpInside)
         back.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(back)
+        let performanceBar = UIHostingController(rootView: DeveloperPerformanceOverlay())
+        performanceBar.sizingOptions = .intrinsicContentSize
+        addChild(performanceBar)
+        performanceBar.view.backgroundColor = .clear
+        performanceBar.view.isUserInteractionEnabled = false
+        performanceBar.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(performanceBar.view)
+        performanceBar.didMove(toParent: self)
+        NSLayoutConstraint.activate([
+            performanceBar.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -12),
+            performanceBar.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 4)
+        ])
         let downloadBar = UIHostingController(rootView: DownloadStatusBar())
         downloadBar.sizingOptions = .intrinsicContentSize
         addChild(downloadBar)

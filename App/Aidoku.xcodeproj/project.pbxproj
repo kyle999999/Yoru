@@ -1403,6 +1403,7 @@
 				FB1B4831277CE1920056D02C /* Sources */,
 				FB1B4832277CE1920056D02C /* Frameworks */,
 				FB1B4833277CE1920056D02C /* Resources */,
+                DEDA00000000000000000001 /* Copy alternate icons */,
 				
 			);
 			buildRules = (
@@ -1552,6 +1553,18 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+        DEDA00000000000000000001 /* Copy alternate icons */ = {
+            isa = PBXShellScriptBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            inputPaths = ();
+            outputPaths = ();
+            name = "Copy alternate icons";
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "cp \"${SRCROOT}/Integration/AlternateIcons/Classic60@2x.png\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Classic60@2x.png\"\ncp \"${SRCROOT}/Integration/AlternateIcons/Classic60@3x.png\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Classic60@3x.png\"\ncp \"${SRCROOT}/Integration/AlternateIcons/Classic76@2x~ipad.png\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Classic76@2x~ipad.png\"\ncp \"${SRCROOT}/Integration/AlternateIcons/Classic83.5@2x~ipad.png\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Classic83.5@2x~ipad.png\"\n";
+        };
+
         ABC200000000000000000001 /* Rebuild Yoru Source Runtime */ = {
             isa = PBXShellScriptBuildPhase;
             alwaysOutOfDate = 1;

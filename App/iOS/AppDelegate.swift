@@ -100,6 +100,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 "Library.lockedCategories": [String](),
 
                 "Library.updateInterval": "daily",
+                "Library.autoUpdateChapterListings": true,
                 "Library.skipTitles": ["hasUnread", "completed", "notStarted"],
                 "Library.excludedUpdateCategories": [String](),
                 "Library.updateOnlyOnWifi": true,
@@ -107,6 +108,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 "Library.deleteDownloadAfterReading": false,
 
                 "Browse.languages": ["multi"] + Locale.preferredLanguages.map { Locale(identifier: $0).languageCode },
+                "MangaDex.showAllChapterLanguages": true,
                 "Browse.updateCount": 0,
                 "Browse.showNsfwSources": false,
                 "Browse.labelNsfwSources": true,

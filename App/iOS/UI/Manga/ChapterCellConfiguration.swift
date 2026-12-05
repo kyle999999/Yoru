@@ -144,10 +144,8 @@ class ChapterCellContentView: UIView, UIContentView {
             components.append(scanlator)
         }
         // language (if source has multiple enabled)
-        if
-            let languageCount = AidokuStorage.defaults.array(forKey: "\(chapter.sourceId).languages")?.count,
-            languageCount > 1
-        {
+        if chapter.sourceId == "multi.mangadex" ||
+           (AidokuStorage.defaults.array(forKey: "\(chapter.sourceId).languages")?.count ?? 0) > 1 {
             components.append(chapter.lang)
         }
         return components.isEmpty ? nil : components.joined(separator: " • ")

@@ -1,19 +1,43 @@
 import SwiftUI
+import UIKit
 
 enum YoruTheme {
-    static let ink = Color(red: 0.025, green: 0.025, blue: 0.055)
-    static let violet = Color(red: 0.76, green: 0.68, blue: 1)
+    static var developer: Bool { UserDefaults.standard.bool(forKey: "yoru.developer.enabled") }
+    static func extra(_ key: String) -> Bool { developer && (UserDefaults.standard.string(forKey: "yoru.developer.extras") ?? "").split(separator: ",").contains(Substring(key)) }
+    static var ink: Color { extra("quiet") ? .black : Color(red: 0.025, green: 0.025, blue: 0.055) }
+    static var violet: Color {
+        guard developer else { return Color(red: 0.76, green: 0.68, blue: 1) }
+        switch UserDefaults.standard.string(forKey: "yoru.developer.theme") {
+        case "ocean": return .cyan
+        case "rose": return .pink
+        case "amber": return .orange
+        default: return Color(red: 0.76, green: 0.68, blue: 1)
+        }
+    }
     static let mint = Color(red: 0.65, green: 0.98, blue: 0.85)
     static let muted = Color(red: 0.59, green: 0.59, blue: 0.68)
 }
 
 struct NightBackground: View {
+    @AppStorage("yoru.developer.extras") private var extras = ""
+    @AppStorage("yoru.developer.theme") private var theme = "default"
     var body: some View {
         ZStack {
             YoruTheme.ink
+            if !YoruTheme.extra("quiet") {
             RadialGradient(colors: [Color.purple.opacity(0.20), .clear], center: .topTrailing, startRadius: 10, endRadius: 450)
             RadialGradient(colors: [Color.teal.opacity(0.10), .clear], center: .bottomLeading, startRadius: 20, endRadius: 450)
-        }.ignoresSafeArea()
+            }
+            if YoruTheme.extra("stars") {
+                GeometryReader { geo in
+                    ForEach(0..<35, id: \.self) { i in
+                        Circle().fill(.white.opacity(0.15 + Double(i % 3) * 0.1)).frame(width: 2, height: 2)
+                            .position(x: CGFloat((i * 97) % 997) / 997 * geo.size.width, y: CGFloat((i * 173) % 991) / 991 * geo.size.height)
+                    }
+                }
+            }
+            if YoruTheme.extra("warm") { Color.orange.opacity(0.04) }
+        }.ignoresSafeArea().allowsHitTesting(false)
     }
 }
 
@@ -31,7 +55,7 @@ struct PageHeader: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 HStack(spacing: 7) {
-                    Image(systemName: "moon.fill").font(.system(size: 18)).foregroundStyle(YoruTheme.violet)
+                    Image(systemName: YoruTheme.extra("badge") ? "moon.stars.fill" : "moon.fill").font(.system(size: 18)).foregroundStyle(YoruTheme.violet)
                     Text("yoru").font(.system(size: 26, weight: .semibold, design: .rounded)).tracking(-1.3)
                 }
                 Spacer()
@@ -40,8 +64,12 @@ struct PageHeader: View {
                     Text("made by: v0rx").font(.system(size: 9, weight: .semibold, design: .monospaced)).foregroundStyle(YoruTheme.mint)
                 }
             }.padding(.bottom, 16)
+            if YoruTheme.extra("clock") { TimelineView(.periodic(from: .now, by: 1)) { context in
+                Text(context.date.formatted(.dateTime.hour().minute().second())).font(.caption.monospaced()).foregroundStyle(YoruTheme.mint)
+            } }
+            if YoruTheme.extra("greeting") { Text("Welcome back, v0rx.").font(.subheadline).foregroundStyle(YoruTheme.mint) }
             Eyebrow(text: eyebrow)
-            Text(title).font(.system(size: 42, weight: .semibold, design: .rounded)).tracking(-2).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.system(size: 42, weight: .semibold, design: YoruTheme.extra("serif") ? .serif : .rounded)).tracking(YoruTheme.extra("wide") ? 0 : -2).fixedSize(horizontal: false, vertical: true)
             Text(subtitle).font(.system(size: 13)).foregroundStyle(YoruTheme.muted).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -53,6 +81,9 @@ struct Poster: View {
         GeometryReader { geometry in
             PosterArtwork(primary: anime.posterURL, fallback: anime.fallbackPosterURL)
                 .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                .saturation(YoruTheme.extra("mono") ? 0 : 1)
+                .clipShape(RoundedRectangle(cornerRadius: YoruTheme.extra("round") ? 24 : 0))
+                .overlay { if YoruTheme.extra("borders") { RoundedRectangle(cornerRadius: 12).stroke(.white.opacity(0.3), lineWidth: 1) } }
         }.accessibilityHidden(true)
     }
 }
@@ -60,10 +91,12 @@ struct Poster: View {
 private struct PosterArtwork: View {
     let primary: URL?
     let fallback: URL?
+    @State private var started = Date()
+    @State private var loadTime: Double?
     var body: some View {
         AsyncImage(url: primary) { phase in
             if let image = phase.image {
-                image.resizable().scaledToFill()
+                image.resizable().scaledToFill().onAppear { loadTime = Date().timeIntervalSince(started) }
             } else if phase.error != nil, let fallback, fallback != primary {
                 AsyncImage(url: fallback) { fallbackPhase in
                     if let image = fallbackPhase.image { image.resizable().scaledToFill() }
@@ -72,7 +105,13 @@ private struct PosterArtwork: View {
             } else {
                 placeholder
             }
-        }
+        }.onChange(of: primary) { _, _ in started = Date(); loadTime = nil }
+            .overlay(alignment: .topLeading) {
+                if YoruTheme.developer, UserDefaults.standard.bool(forKey: "yoru.developer.performance"), let loadTime {
+                    Text(String(format: "%.0f ms", loadTime * 1000)).font(.system(size: 9, design: .monospaced))
+                        .padding(4).background(.black.opacity(0.8)).foregroundStyle(.green)
+                }
+            }
     }
     private var placeholder: some View {
         ZStack {
@@ -90,7 +129,7 @@ struct StatusPill: View {
             if live { Circle().fill(YoruTheme.mint).frame(width: 5, height: 5) }
             Text(title).font(.system(size: 10, weight: .semibold)).lineLimit(1)
         }.padding(.horizontal, 11).padding(.vertical, 8)
-            .glassEffect(.regular, in: .capsule)
+            .glassEffect(YoruTheme.developer && UserDefaults.standard.object(forKey: "yoru.developer.glass") as? Bool == false ? .clear : .regular, in: .capsule)
     }
 }
 
@@ -114,7 +153,7 @@ struct AnimeCard: View {
         VStack(alignment: .leading, spacing: 11) {
             ZStack(alignment: .topTrailing) {
                 Button(action: open) {
-                    Poster(anime: anime).frame(height: 222).clipShape(RoundedRectangle(cornerRadius: 22))
+                    Poster(anime: anime).frame(height: YoruTheme.extra("compact") ? 175 : 222).clipShape(RoundedRectangle(cornerRadius: 22))
                         .overlay(alignment: .bottomLeading) {
                             if let score = anime.score, score > 0 {
                                 Label(score.formatted(.number.precision(.fractionLength(1))), systemImage: "star.fill")
@@ -204,5 +243,51 @@ struct SourceFooter: View {
             Link("Catalog & streaming links · Kitsu ↗", destination: URL(string: "https://kitsu.app")!)
             if let date { Text("Retrieved \(date.formatted(date: .abbreviated, time: .shortened))") }
         }.font(.system(size: 10)).foregroundStyle(YoruTheme.muted).frame(maxWidth: .infinity).padding(.vertical, 24)
+    }
+}
+
+@MainActor private final class DeveloperFrameMeter: NSObject, ObservableObject {
+    @Published var fps = 0
+    @Published var memory = 0
+    private var link: CADisplayLink?
+    private var start: CFTimeInterval = 0
+    private var frames = 0
+    func begin() {
+        guard link == nil else { return }
+        let value = CADisplayLink(target: self, selector: #selector(tick))
+        value.add(to: .main, forMode: .common); link = value
+    }
+    func stop() { link?.invalidate(); link = nil; start = 0; frames = 0 }
+    @objc private func tick(_ display: CADisplayLink) {
+        if start == 0 { start = display.timestamp }
+        frames += 1
+        let elapsed = display.timestamp - start
+        guard elapsed >= 1 else { return }
+        fps = Int(Double(frames) / elapsed); frames = 0; start = display.timestamp
+        var info = mach_task_basic_info()
+        var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)
+        let status = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count) }
+        }
+        if status == KERN_SUCCESS { memory = Int(info.resident_size / 1_048_576) }
+    }
+}
+struct DeveloperPerformanceOverlay: View {
+    @AppStorage("yoru.developer.performance") private var show = false
+    @AppStorage("yoru.developer.offline") private var offline = false
+    @AppStorage("yoru.developer.enabled") private var enabled = false
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var meter = DeveloperFrameMeter()
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            if enabled && offline { Text("Offline preview").font(.caption2).padding(6).background(.black.opacity(0.8), in: Capsule()).foregroundStyle(.orange) }
+            if show && enabled && phase == .active {
+                Text("\(meter.fps) FPS · \(meter.memory) MB").font(.system(size: 10, design: .monospaced))
+                    .padding(8).background(.black.opacity(0.8), in: Capsule()).foregroundStyle(.green)
+            }
+        }.allowsHitTesting(false).task(id: "\(show)-\(enabled)-\(phase)") {
+            meter.stop()
+            if show && enabled && phase == .active { meter.begin() }
+        }.onDisappear { meter.stop() }
     }
 }

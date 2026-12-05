@@ -387,7 +387,8 @@ extension Source {
     }
 
     func getMangaList(filters: [FilterBase], page: Int = 1) async throws -> MangaPageResult {
-        try await actor.getMangaList(filters: filters, page: page)
+        if UserDefaults.standard.bool(forKey: "yoru.developer.enabled") && UserDefaults.standard.bool(forKey: "yoru.developer.offline") { throw URLError(.notConnectedToInternet) }
+        return try await actor.getMangaList(filters: filters, page: page)
     }
 
     func getMangaListing(listing: Listing, page: Int = 1) async throws -> MangaPageResult {
@@ -408,6 +409,7 @@ extension Source {
                 return await DownloadManager.shared.getDownloadedPages(for: chapter)
             }
         }
+        if UserDefaults.standard.bool(forKey: "yoru.developer.enabled") && UserDefaults.standard.bool(forKey: "yoru.developer.offline") { throw URLError(.notConnectedToInternet) }
         return try await actor.getPageList(chapter: chapter)
     }
 
@@ -416,6 +418,7 @@ extension Source {
             return await DownloadManager.shared.getDownloadedPagesWithoutContents(for: chapter)
         }
 
+        if UserDefaults.standard.bool(forKey: "yoru.developer.enabled") && UserDefaults.standard.bool(forKey: "yoru.developer.offline") { throw URLError(.notConnectedToInternet) }
         return try await actor.getPageList(chapter: chapter)
     }
 

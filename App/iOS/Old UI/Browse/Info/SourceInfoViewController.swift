@@ -11,7 +11,18 @@ import SafariServices
 class SourceInfoViewController: SettingsTableViewController {
 
     init(source: Source, subPage: Bool = false) {
-        super.init(items: source.settingItems)
+        var items = source.settingItems
+        if source.id == "multi.mangadex" {
+            items.append(SettingItem(type: "group", title: "Chapter listings", items: [
+                SettingItem(
+                    type: "switch",
+                    key: "MangaDex.showAllChapterLanguages",
+                    title: "Show all chapter languages",
+                    subtitle: "List releases in other languages too. Continue Reading stays in your current or preferred language."
+                )
+            ]))
+        }
+        super.init(items: items)
         self.source = source
     }
 

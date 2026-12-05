@@ -125,6 +125,7 @@ class MangaViewController: BaseTableViewController {
             viewModel.sortChapters()
             updateDataSource()
             updateReadButton()
+            refreshChapterListingsIfNeeded(isInLibrary: inLibrary)
 
             // scroll to `scrollToChapter`
             if
@@ -515,6 +516,11 @@ class MangaViewController: BaseTableViewController {
                     group.addTask {
                         let manga = await self.manga
                         if let chapterList = try? await source.getChapterList(manga: manga) {
+                            let cachedChapters = await self.viewModel.fullChapterList
+                            // A temporary empty response should not erase a saved chapter list.
+                            guard !inLibrary || !chapterList.isEmpty || cachedChapters.isEmpty else { return }
+                            var uniqueChapters = Set<Chapter>()
+                            let chapterList = chapterList.filter { uniqueChapters.insert($0).inserted }
                             await MainActor.run {
                                 self.viewModel.fullChapterList = chapterList
                             }
@@ -544,6 +550,11 @@ class MangaViewController: BaseTableViewController {
                                     }
                                     try? context.save()
                                 }
+                                let refreshKey = await self.chapterListingRefreshKey(for: manga)
+                                AidokuStorage.defaults.set(
+                                    Date().timeIntervalSince1970,
+                                    forKey: refreshKey
+                                )
                             }
                         }
                     }
@@ -556,6 +567,32 @@ class MangaViewController: BaseTableViewController {
             updateReadButton()
             refreshControl?.endRefreshing()
         }
+    }
+
+    private func refreshChapterListingsIfNeeded(isInLibrary: Bool) {
+        guard isInLibrary,
+              AidokuStorage.defaults.bool(forKey: "Library.autoUpdateChapterListings"),
+              Reachability.getConnectionType() != .none else { return }
+
+        if AidokuStorage.defaults.bool(forKey: "Library.updateOnlyOnWifi"),
+           Reachability.getConnectionType() != .wifi { return }
+
+        let interval: TimeInterval = [
+            "never": -1,
+            "12hours": 43_200,
+            "daily": 86_400,
+            "2days": 172_800,
+            "weekly": 604_800
+        ][AidokuStorage.defaults.string(forKey: "Library.updateInterval") ?? "daily"] ?? 86_400
+        guard interval > 0 else { return }
+
+        let lastRefresh = AidokuStorage.defaults.double(forKey: chapterListingRefreshKey(for: manga))
+        guard Date().timeIntervalSince1970 - lastRefresh >= interval else { return }
+        refresh()
+    }
+
+    private func chapterListingRefreshKey(for manga: Manga) -> String {
+        "Library.chapterListingLastRefresh.\(manga.sourceId).\(manga.id)"
     }
 }
 

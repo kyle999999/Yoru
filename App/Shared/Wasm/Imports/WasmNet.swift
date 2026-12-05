@@ -140,6 +140,7 @@ extension WasmNet {
     }
 
     func performRequest(_ urlRequest: URLRequest, cloudflare: Bool = true) -> WasmResponseObject? {
+        if UserDefaults.standard.bool(forKey: "yoru.developer.enabled") && UserDefaults.standard.bool(forKey: "yoru.developer.offline") { return nil }
         // check rate limit
         if self.isRateLimited() {
             return WasmResponseObject(statusCode: 429) // HTTP 429: too many requests

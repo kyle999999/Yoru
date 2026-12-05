@@ -6,6 +6,7 @@
 //
 
 import UIKit
+import SwiftUI
 import SafariServices
 import Nuke
 import WebKit
@@ -167,6 +168,11 @@ class SettingsViewController: SettingsTableViewController {
                     ]
                 ),
                 SettingItem(
+                    type: "switch",
+                    key: "Library.autoUpdateChapterListings",
+                    title: "Auto-update chapter listings when opened"
+                ),
+                SettingItem(
                     type: "multi-select",
                     key: "Library.skipTitles",
                     title: NSLocalizedString("SKIP_TITLES", comment: ""),
@@ -244,6 +250,8 @@ class SettingsViewController: SettingsTableViewController {
                     key: "Reader.skipDuplicateChapters",
                     title: NSLocalizedString("SKIP_DUPLICATE_CHAPTERS", comment: "")
                 ),
+
+                SettingItem(type: "switch", key: "Reader.keepScreenAwake", title: "Keep screen awake", notification: "Reader.keepScreenAwake"),
                 SettingItem(type: "switch", key: "Reader.downsampleImages", title: NSLocalizedString("DOWNSAMPLE_IMAGES", comment: "")),
                 SettingItem(type: "switch", key: "Reader.cropBorders", title: NSLocalizedString("CROP_BORDERS", comment: "")),
                 SettingItem(type: "switch", key: "Reader.saveImageOption", title: NSLocalizedString("SAVE_IMAGE_OPTION", comment: "")),
@@ -296,6 +304,8 @@ class SettingsViewController: SettingsTableViewController {
                 SettingItem(type: "button", key: "Advanced.reset", title: NSLocalizedString("RESET", comment: ""), destructive: true)
             ])
         ])
+
+        updateDeveloperLabEntry()
 
         let updateAppearanceBlock: (Notification) -> Void = { [weak self] _ in
             if !AidokuStorage.defaults.bool(forKey: "General.useSystemAppearance") {
@@ -351,8 +361,21 @@ class SettingsViewController: SettingsTableViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        updateDeveloperLabEntry()
         // needed to update the selected value text for select settings
         tableView.reloadData()
+    }
+
+    private func updateDeveloperLabEntry() {
+        let enabled = UserDefaults.standard.bool(forKey: "yoru.developer.enabled")
+        let existingIndex = items.firstIndex(where: { $0.key == "Yoru.developer" })
+        if enabled, existingIndex == nil {
+            items.append(SettingItem(type: "group", key: "Yoru.developer", title: "Developer", items: [
+                SettingItem(type: "page", key: "Yoru.developerLab", title: "Developer lab")
+            ]))
+        } else if !enabled, let existingIndex {
+            items.remove(at: existingIndex)
+        }
     }
 
     func confirmAction(
@@ -400,6 +423,10 @@ extension SettingsViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         if let item = items[indexPath.section].items?[indexPath.row] {
             switch item.key {
+            case "Yoru.developerLab":
+                let lab = NavigationStack { DeveloperLab() }
+                navigationController?.pushViewController(UIHostingController(rootView: lab), animated: true)
+
             case "About.about":
                 navigationController?.pushViewController(SettingsAboutViewController(), animated: true)
 

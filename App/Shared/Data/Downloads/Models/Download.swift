@@ -26,6 +26,7 @@ struct Download: Equatable, Codable {
 
     var progress: Int = 0
     var total: Int = 0
+    var failedPage: Int?
 
     var manga: Manga?
     var chapter: Chapter?

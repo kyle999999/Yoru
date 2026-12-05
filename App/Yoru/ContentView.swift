@@ -3,6 +3,9 @@ import SwiftUI
 struct ContentView: View {
     @State private var library = Library()
     @State private var selectedTab = 0
+    @AppStorage("yoru.developer.theme") private var developerTheme = "default"
+    @AppStorage("yoru.developer.extras") private var developerExtras = ""
+    @AppStorage("yoru.developer.enabled") private var developerEnabled = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var showCheckIn = false
     var body: some View {
@@ -21,6 +24,7 @@ struct ContentView: View {
                         .padding(12).frame(maxWidth: .infinity).background(.regularMaterial)
                 }
             }
+            .overlay(alignment: .topTrailing) { DeveloperPerformanceOverlay().padding(.top, 8).padding(.trailing, 12) }
             .tabBarMinimizeBehavior(.onScrollDown)
             .sheet(isPresented: $showCheckIn) { DailyCheckInScreen(library: library) }
             .task(id: "\(scenePhase == .active)-\(library.saved.map(\.id).sorted())") {
@@ -332,16 +336,21 @@ struct SourcesScreen: View {
 
 private struct YoruSwitchMotion: ViewModifier {
     let trigger: Int
+    @AppStorage("yoru.developer.enabled") private var enabled = false
+    @AppStorage("yoru.developer.blur") private var blur = 2.0
+    @AppStorage("yoru.developer.motion") private var duration = 0.24
+    @AppStorage("yoru.developer.spring") private var travel = 6.0
+    @AppStorage("yoru.developer.bounce") private var bounce = 0.15
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func body(content: Content) -> some View {
         content.keyframeAnimator(initialValue: CGFloat.zero, trigger: trigger) { view, amount in
             view
-                .blur(radius: reduceMotion ? 0 : amount * 2)
-                .offset(x: reduceMotion ? 0 : amount * 6)
+                .blur(radius: reduceMotion ? 0 : amount * (enabled ? blur : 2))
+                .offset(x: reduceMotion ? 0 : amount * (enabled ? travel : 6))
                 .scaleEffect(x: reduceMotion ? 1 : 1 + amount * 0.008, y: 1)
         } keyframes: { _ in
             LinearKeyframe(1, duration: 0.04)
-            CubicKeyframe(0, duration: 0.24)
+            SpringKeyframe(0, duration: enabled ? max(0.12, min(duration, 0.6)) : 0.24, spring: Spring(duration: enabled ? max(0.12, min(duration, 0.6)) : 0.24, bounce: enabled ? max(0, min(bounce, 0.5)) : 0))
         }
     }
 }

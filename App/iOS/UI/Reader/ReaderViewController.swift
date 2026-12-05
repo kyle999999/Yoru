@@ -25,6 +25,13 @@ class ReaderViewController: BaseObservingViewController {
     private var progressSaveTask: Task<Void, Never>?
     private var lastQueuedProgress: String?
     private var previousIdleTimerDisabled: Bool?
+    private var sessionElapsed: TimeInterval = 0
+    private var sessionResumed: TimeInterval?
+    private var sessionTimer: Timer?
+    private var readingBadge: UILabel?
+    private var readerShade: UIView?
+    private var lastFeedbackChapter: String?
+    private var developerHUD: UIHostingController<DeveloperPerformanceOverlay>?
 
     weak var reader: ReaderReaderDelegate?
 
@@ -70,7 +77,7 @@ class ReaderViewController: BaseObservingViewController {
     }
 
     override func configure() {
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = YoruTheme.developer && UserDefaults.standard.bool(forKey: "yoru.developer.oled") ? .black : .systemBackground
         navigationController?.navigationBar.prefersLargeTitles = false
 
         // navbar buttons
@@ -164,6 +171,14 @@ class ReaderViewController: BaseObservingViewController {
     }
 
     override func observe() {
+        addObserver(forName: "Reader.settingsClosed") { [weak self] _ in
+            guard let self, self.view.window != nil else { return }
+            self.resumeReadingSession()
+        }
+        addObserver(forName: "Reader.overlaySettings") { [weak self] _ in
+            guard let self, self.view.window != nil else { return }
+            self.installReadingBadge()
+        }
         addObserver(forName: "Reader.keepScreenAwake") { [weak self] _ in self?.updateScreenAwake() }
         addObserver(forName: "Reader.readingMode.\(chapter.mangaId)") { [weak self] _ in
             guard let self = self else { return }
@@ -181,6 +196,11 @@ class ReaderViewController: BaseObservingViewController {
         addObserver(forName: UIScene.willDeactivateNotification) { [weak self] _ in
             guard let self = self else { return }
             self.updateReadPosition()
+            self.pauseReadingSession()
+        }
+        addObserver(forName: UIScene.didActivateNotification) { [weak self] _ in
+            guard let self, self.view.window != nil, self.presentedViewController == nil else { return }
+            self.resumeReadingSession()
         }
         addObserver(forName: "Yoru.flushReadingProgress") { [weak self] _ in
             self?.updateReadPosition()
@@ -189,6 +209,7 @@ class ReaderViewController: BaseObservingViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        pauseReadingSession()
         if let previousIdleTimerDisabled {
             UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
             self.previousIdleTimerDisabled = nil
@@ -201,6 +222,105 @@ class ReaderViewController: BaseObservingViewController {
         super.viewWillAppear(animated)
         if previousIdleTimerDisabled == nil { previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled }
         updateScreenAwake()
+        resumeReadingSession()
+        applyReaderExperiments()
+        if YoruTheme.developer, developerHUD == nil {
+            let hud = UIHostingController(rootView: DeveloperPerformanceOverlay())
+            hud.sizingOptions = .intrinsicContentSize
+            hud.view.backgroundColor = .clear
+            hud.view.isUserInteractionEnabled = false
+            add(child: hud)
+            hud.view.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                hud.view.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 8),
+                hud.view.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -8)
+            ])
+            developerHUD = hud
+        }
+        if YoruTheme.developer && UserDefaults.standard.bool(forKey: "yoru.developer.oled") { view.backgroundColor = .black }
+    }
+
+    private func readerExperiment(_ key: String) -> Bool {
+        YoruTheme.developer && UserDefaults.standard.bool(forKey: "yoru.developer.reader." + key)
+    }
+    private func applyReaderExperiments() {
+        barToggleTapGesture.isEnabled = !readerExperiment("lockTaps")
+        if readerExperiment("lockTaps") { showBars() }
+        loadNavbarTitle()
+        let amount = YoruTheme.developer ? min(0.5, max(0, UserDefaults.standard.double(forKey: "yoru.developer.reader.dim"))) : 0
+        if amount > 0, readerShade == nil {
+            let shade = UIView()
+            shade.isUserInteractionEnabled = false
+            shade.backgroundColor = .black
+            shade.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(shade)
+            NSLayoutConstraint.activate([
+                shade.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                shade.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                shade.topAnchor.constraint(equalTo: view.topAnchor),
+                shade.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
+            readerShade = shade
+        }
+        readerShade?.alpha = amount
+        if let readerShade { view.bringSubviewToFront(readerShade) }
+        if let readingBadge { view.bringSubviewToFront(readingBadge) }
+        if let developerHUD { view.bringSubviewToFront(developerHUD.view) }
+    }
+
+    private func pauseReadingSession() {
+        if let sessionResumed { sessionElapsed += max(0, ProcessInfo.processInfo.systemUptime - sessionResumed) }
+        sessionResumed = nil
+        sessionTimer?.invalidate(); sessionTimer = nil
+    }
+    private func resumeReadingSession() {
+        if sessionResumed == nil { sessionResumed = ProcessInfo.processInfo.systemUptime }
+        installReadingBadge()
+    }
+    private func installReadingBadge() {
+        sessionTimer?.invalidate(); sessionTimer = nil
+        guard readerExperiment("pageBadge") || readerExperiment("sessionClock") else {
+            readingBadge?.isHidden = true
+            return
+        }
+        if readingBadge == nil {
+            let badge = UILabel()
+            badge.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+            badge.textColor = .label
+            badge.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.9)
+            badge.layer.cornerRadius = 12; badge.clipsToBounds = true
+            badge.textAlignment = .center
+            badge.isUserInteractionEnabled = false
+            badge.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(badge)
+            NSLayoutConstraint.activate([
+                badge.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                badge.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -56),
+                badge.heightAnchor.constraint(equalToConstant: 25),
+                badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 115),
+                badge.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -24)
+            ])
+            readingBadge = badge
+        }
+        updateReadingBadge()
+        sessionTimer?.invalidate()
+        sessionTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            self?.updateReadingBadge()
+        }
+    }
+    private func updateReadingBadge() {
+        var parts: [String] = []
+        if readerExperiment("pageBadge"), let total = toolbarView.totalPages, total > 0 {
+            parts.append("\(max(1, currentPage)) / \(total)")
+        }
+        if readerExperiment("sessionClock") {
+            let elapsed = sessionElapsed + (sessionResumed.map { max(0, ProcessInfo.processInfo.systemUptime - $0) } ?? 0)
+            let seconds = max(0, Int(elapsed))
+            parts.append(String(format: "%d:%02d", seconds / 60, seconds % 60))
+        }
+        readingBadge?.text = "   " + parts.joined(separator: " · ") + "   "
+        readingBadge?.isHidden = parts.isEmpty
+        if let readingBadge { view.bringSubviewToFront(readingBadge) }
     }
 
     private func updateScreenAwake() {
@@ -265,6 +385,16 @@ class ReaderViewController: BaseObservingViewController {
     }
 
     func loadNavbarTitle() {
+        let key = "\(chapter.sourceId)|\(chapter.mangaId)|\(chapter.id)"
+        if let previous = lastFeedbackChapter, previous != key,
+           readerExperiment("chapterFeedback") {
+            UISelectionFeedbackGenerator().selectionChanged()
+        }
+        lastFeedbackChapter = key
+        if readerExperiment("hideTitles") {
+            navigationItem.setTitle(upper: nil, lower: "Reader")
+            return
+        }
         navigationItem.setTitle(
             upper: chapter.volumeNum ?? 0 != 0 ? String(format: NSLocalizedString("VOLUME_X", comment: ""), chapter.volumeNum!) : nil,
             lower: chapter.title ?? chapter.chapterNum.map { String(format: NSLocalizedString("CHAPTER_X", comment: ""), $0) } ?? NSLocalizedString("CHAPTER", comment: "")
@@ -273,7 +403,11 @@ class ReaderViewController: BaseObservingViewController {
 
     @objc func openReaderSettings() {
         let vc = UINavigationController(rootViewController: ReaderSettingsViewController(mangaId: chapter.mangaId))
-        present(vc, animated: true)
+        pauseReadingSession()
+        vc.presentationController?.delegate = self
+        present(vc, animated: true) { [weak self, weak vc] in
+            vc?.presentationController?.delegate = self
+        }
     }
 
     @objc func openChapterList() {
@@ -302,7 +436,14 @@ class ReaderViewController: BaseObservingViewController {
     @objc private func previousPageKey() { advancePage(by: -1) }
 
     @objc func close() {
-        dismiss(animated: true)
+        guard presentedViewController == nil else { return }
+        if readerExperiment("confirmClose") {
+            let message = AidokuStorage.defaults.bool(forKey: "General.incognitoMode") ? "Reading history is off in incognito mode." : "Your reading position will be saved."
+            let alert = UIAlertController(title: "Close reader?", message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Keep reading", style: .cancel))
+            alert.addAction(UIAlertAction(title: "Close", style: .default) { [weak self] _ in self?.dismiss(animated: true) })
+            present(alert, animated: true)
+        } else { dismiss(animated: true) }
     }
 
     @objc func sliderMoved(_ sender: ReaderSliderView) {
@@ -396,6 +537,8 @@ extension ReaderViewController {
             ])
         }
         reader?.readingMode = readingMode
+        applyReaderExperiments()
+        if let hud = developerHUD { view.bringSubviewToFront(hud.view) }
     }
 }
 
@@ -521,7 +664,7 @@ extension ReaderViewController {
             UIView.animate(withDuration: CATransaction.animationDuration()) {
                 navigationController.navigationBar.alpha = 1
                 navigationController.toolbar.alpha = 1
-                self.view.backgroundColor = .systemBackground
+                self.view.backgroundColor = YoruTheme.developer && UserDefaults.standard.bool(forKey: "yoru.developer.oled") ? .black : .systemBackground
             }
         }
     }
@@ -548,5 +691,11 @@ extension ReaderViewController {
                 navigationController.toolbar.isHidden = true
             }
         }
+    }
+}
+
+extension ReaderViewController: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        resumeReadingSession()
     }
 }

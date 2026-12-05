@@ -32,6 +32,7 @@ class ReaderSettingsViewController: SettingsTableViewController {
                 title: NSLocalizedString("SKIP_DUPLICATE_CHAPTERS", comment: "")
             ),
             SettingItem(type: "switch", key: "Reader.keepScreenAwake", title: "Keep screen awake", notification: "Reader.keepScreenAwake"),
+
             SettingItem(type: "switch", key: "Reader.downsampleImages", title: NSLocalizedString("DOWNSAMPLE_IMAGES", comment: "")),
             SettingItem(type: "switch", key: "Reader.cropBorders", title: NSLocalizedString("CROP_BORDERS", comment: "")),
             SettingItem(type: "switch", key: "Reader.saveImageOption", title: NSLocalizedString("SAVE_IMAGE_OPTION", comment: "")),
@@ -90,7 +91,7 @@ class ReaderSettingsViewController: SettingsTableViewController {
     }
 
     @objc func close() {
-        dismiss(animated: true)
+        dismiss(animated: true) { NotificationCenter.default.post(name: Notification.Name("Reader.settingsClosed"), object: nil) }
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {

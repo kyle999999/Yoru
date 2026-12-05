@@ -234,8 +234,37 @@ class MangaViewModel {
     // returns first chapter not completed, or falls back to top chapter
     func getNextChapter() -> ChapterResult {
         guard !filteredChapterList.isEmpty else { return .none }
+
+        // MangaDex can show releases across languages. Keep Continue Reading on
+        // the language the user last read, or their source-preferred language
+        // when they have not started this title yet.
+        let mostRecentlyRead = fullChapterList.compactMap { chapter -> (Chapter, Int)? in
+            guard let history = readingHistory[chapter.id], !chapter.lang.isEmpty else { return nil }
+            return (chapter, history.date)
+        }.max { $0.1 < $1.1 }?.0
+        let defaultLanguage = fullChapterList.first.flatMap {
+            getSourceDefaultLanguages(sourceId: $0.sourceId).first
+        }
+        let preferredLanguage = langFilter ?? mostRecentlyRead?.lang ?? defaultLanguage
+        let languageChapters: [Chapter]
+        if let preferredLanguage {
+            let matching = filteredChapterList.filter {
+                $0.matchesReadingLanguage(
+                    of: $0,
+                    preferredLanguage: preferredLanguage,
+                    availableChapters: fullChapterList
+                )
+            }
+            languageChapters = matching.isEmpty ? filteredChapterList : matching
+        } else {
+            languageChapters = filteredChapterList
+        }
+
         // get first chapter not completed
-        let chapter = Chapter.nextReadingChapter(newestFirst: getOrderedChapterList(), history: readingHistory)
+        let newestFirst = (sortAscending && sortMethod == .sourceOrder) || (!sortAscending && sortMethod != .sourceOrder)
+            ? languageChapters.reversed()
+            : languageChapters
+        let chapter = Chapter.nextReadingChapter(newestFirst: Array(newestFirst), history: readingHistory)
         if let chapter = chapter {
             return .chapter(chapter)
         }
